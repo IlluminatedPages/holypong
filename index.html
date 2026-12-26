@@ -382,7 +382,7 @@ n6:'UklGRrRSAABXRUJQVlA4WAoAAAAQAAAARwMASwQAQUxQSIAoAAARHMZtGzmS3H/Zm9PdMyImwNk0
 (()=>{
 'use strict';
 /* ══ VERSION — change this one line for each release ══ */
-const VERSION='2.1.1';
+const VERSION='2.2.0';
 document.title=`The Field of Battle · v${VERSION}`;
 document.querySelectorAll('.js-ver').forEach(el=>{el.textContent='v'+VERSION;});
 const GOLD='#c9a84c', CRIM='#c0392b';
@@ -394,41 +394,189 @@ function ovVisible(id){return g(id).classList.contains('show');}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 
 /* ══ AUDIO ══ */
-let AC=null, sfxMuted=false, musicMuted=false, musicTO=null, baseGain=null;
+let AC=null, sfxMuted=false, musicMuted=false;
 function getAC(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();return AC;}
 function resumeAC(){try{const a=getAC();if(a.state==='suspended')a.resume();}catch(e){}}
-function startMusic(){
-  if(musicMuted)return; stopMusic();
-  const a=getAC(); baseGain=a.createGain(); baseGain.gain.value=0.10; baseGain.connect(a.destination);
-  const T=1.1, sc=[146.83,164.81,174.61,196,220,246.94,261.63,293.66,329.63,349.23,392];
-  const mel=[0,2,4,5,4,2,0,0,3,5,7,8,7,5,3,2,0,2,4,5,7,5,4,2,0,0,3,2,0,0,0,0];
-  const bas=[0,0,5,5,0,0,5,5,3,3,8,8,3,3,8,8,0,0,5,5,7,7,5,5,0,0,3,3,0,0,0,0];
-  function note(f,s,d,v,tp='sine'){const o=a.createOscillator(),gn=a.createGain();o.type=tp;o.frequency.setValueAtTime(f,s);gn.gain.setValueAtTime(0,s);gn.gain.linearRampToValueAtTime(v,s+0.04);gn.gain.linearRampToValueAtTime(v*0.6,s+d*0.5);gn.gain.linearRampToValueAtTime(0,s+d-0.03);o.connect(gn);gn.connect(baseGain);o.start(s);o.stop(s+d);}
-  function sched(t){for(let i=0;i<mel.length;i++){const s=t+i*T;note(sc[mel[i]]*2,s,T*0.82,0.44);if(i%4===0)note(sc[bas[i]],s,T*1.7,0.27,'triangle');if(i%8===0)note(sc[0]*0.5,s,T*8,0.07);}return t+mel.length*T;}
-  let t=a.currentTime+0.1; function loop(){t=sched(t);musicTO=setTimeout(loop,(t-a.currentTime-1)*1000);} loop();
-  updateDrone();
+/* ══ MUSIC (v2.2.0) ══
+   One original theme per stage, all in D so the hit sounds always belong to the harmony. Each theme is written below as
+   chords and a melody, sung and played by voices made here in code, given a church echo, and recorded into seamless loops
+   of equal length: calm (choir, bass, melody), move (plucked figure), drums, full (the choir joins the melody), virtue and vice.
+   The loops run in step from the same instant; as a rally grows, further ones are faded in on the beat.
+   chords: one scale step per bar. tune: step:beats, bars split by |. Step 0 is the D above middle C; 7 is an octave up. */
+const DORIAN=[0,2,3,5,7,9,10], AEOLIAN=[0,2,3,5,7,8,10], PHRYGIAN=[0,1,3,5,7,8,10];
+const THEMES=[
+  {name:'The Threshold',scale:DORIAN,bpm:84,beats:3,lead:'harp', // dawn: an unhurried processional in three
+   chords:[0,6,3,0, 2,6,3,4, 0,6,3,0, 2,6,4,0],
+   tune:'0:2 4:1|3:1 2:1 1:1|3:2 5:1|4:3|6:2 4:1|3:1 4:1 6:1|5:2 3:1|4:3|0:2 4:1|3:1 4:1 6:1|7:2 5:1|4:3|6:1 5:1 4:1|3:2 1:1|2:1 1:1 -1:1|0:3',
+   pluck:[0,2,4,2,1,2],drums:'b..t.t',bell:4},
+  {name:'The Trial of Temperance',scale:AEOLIAN,bpm:63,beats:4,lead:'solo', // moonlight: one voice, much silence
+   chords:[0,5,3,4, 2,0,3,0],
+   tune:'4:3 3:1|5:2 2:2|3:3 1:1|4:4|6:3 5:1|4:2 5:1 4:1|3:2 2:1 1:1|0:4',
+   pluck:[0,-1,2,-1,4,-1,2,1],drums:'b.......',bell:2},
+  {name:'The Crucible',scale:PHRYGIAN,bpm:112,beats:4,lead:'viol', // the forge: hammer and anvil
+   chords:[0,1,0,6, 0,5,3,1, 5,6,1,0, 0,1,6,0],
+   tune:'0:1 1:.5 0:.5 2:2|3:1 2:.5 1:.5 3:2|4:1.5 3:.5 2:1 0:1|1:1 -1:1 -1:2|0:1 1:.5 0:.5 4:2|5:1 4:.5 2:.5 5:2|3:1 4:1 5:1 3:1|1:2 3:2|7:1.5 6:.5 5:1 2:1|6:1.5 5:.5 3:2|5:1 3:1 1:2|0:4|0:1 1:.5 0:.5 2:2|3:1 2:.5 1:.5 5:2|3:1 1:1 -1:2|0:4',
+   pluck:[0,0,2,0,4,0,2,1],drums:'B.ab.Bab',bell:0},
+  {name:'The Gauntlet',scale:AEOLIAN,bpm:104,beats:4,lead:'horn', // the fortress: a march to the gate
+   chords:[0,0,5,6, 0,2,3,4, 5,6,0,0, 5,6,4,0],
+   tune:'0:1.5 1:.5 2:1 4:1|4:3 2:1|5:1.5 4:.5 2:1 5:1|3:1.5 2:.5 1:2|4:1.5 5:.5 4:1 7:1|6:3 4:1|5:1.5 4:.5 3:1 5:1|4:4|7:1.5 6:.5 5:1 7:1|6:2 3:2|4:1 5:1 4:1 2:1|0:2 4:2|5:1.5 6:.5 7:1 5:1|6:1.5 5:.5 3:2|4:1 3:1 2:1 1:1|0:4',
+   pluck:[0,-1,0,4,2,-1,2,4],drums:'B.ssBsss',bell:0},
+  {name:'The Final Reckoning',scale:AEOLIAN,bpm:92,beats:4,lead:'organ', // the last stage: a slow descent over organ and full choir
+   chords:[0,6,5,4, 0,6,5,4, 3,0,5,6, 3,5,4,0],
+   tune:'4:2 7:2|6:1.5 5:.5 3:2|5:2 2:1 3:1|4:4|7:2 9:2|8:1.5 7:.5 6:2|7:2 5:1 6:1|4:4|5:1.5 6:.5 7:2|9:1 8:1 7:2|7:1.5 6:.5 5:2|6:2 8:2|7:1 6:1 5:2|5:1 4:1 2:2|4:2 1:2|0:4',
+   pluck:[0,4,2,4,7,4,2,4],drums:'B..b.bB.',bell:4},
+];
+const LAYERS=['calm','move','drums','full','virtue','vice'];
+const LAYER_RMS={calm:0.052,move:0.026,drums:0.034,full:0.052,virtue:0.022,vice:0.026}; // every loop is levelled to these after recording
+const RALLY_LAYERS=[3,7,12]; // hits in the rally before "move", "drums" and "full" join
+const MUSIC_RATE=32000, ECHO_TAIL=3;
+const stepMidi=(sc,s)=>{const o=Math.floor(s/7);return 62+12*o+sc[s-7*o];}, hz=m=>440*Math.pow(2,(m-69)/12);
+
+let stone=null; // the echo of a stone room: a short silence, then noise that dulls and dies away
+function stoneEcho(){
+  if(stone)return stone; const R=rng(7),n=Math.floor(2.8*MUSIC_RATE); stone=[0,1].map(()=>{const d=new Float32Array(n);let lp=0;
+    for(let i=700;i<n;i++){const q=i/n,a=0.75*Math.pow(1-q,2)+0.04;lp+=(R()*2-1-lp)*a;d[i]=lp*Math.exp(-5.2*q)*Math.min(1,(i-700)/500);}return d;}); return stone;}
+const newBuf=(ch,n)=>getAC().createBuffer(ch,n,MUSIC_RATE);
+/* Play a score to a pair of tracks. The notes are recorded a few seconds at a time, so even a slow phone only ever
+   handles a handful of voices at once, then the whole take is sent through the church echo in one pass. */
+async function record(secs,wet,seed,score){
+  const notes=[],I=new Proxy({},{get:(_,name)=>(t,...a)=>notes.push([t,name,a])}); score(I,rng(seed));
+  const total=Math.ceil(secs*MUSIC_RATE),dry=newBuf(2,total),PART=5,RING=5.2;
+  for(let p=0;p*PART<secs;p++){
+    const mine=notes.filter(([t])=>Math.floor(t/PART)===p); if(!mine.length)continue;
+    const S=studio(PART+RING,seed+p*31); mine.forEach(([t,name,a])=>S.I[name](t-p*PART,...a)); const got=await S.c.startRendering(),o=Math.round(p*PART*MUSIC_RATE);
+    for(let ch=0;ch<2;ch++){const a=got.getChannelData(ch),b=dry.getChannelData(ch),n=Math.min(a.length,total-o);for(let i=0;i<n;i++)b[o+i]+=a[i];}
+  }
+  const c=new OfflineAudioContext(2,total,MUSIC_RATE),src=c.createBufferSource(),echo=c.createConvolver(),w=c.createGain(),ir=c.createBuffer(2,stoneEcho()[0].length,MUSIC_RATE);
+  stone.forEach((d,ch)=>ir.getChannelData(ch).set(d)); echo.buffer=ir;w.gain.value=wet;src.buffer=dry;const air=c.createBiquadFilter(),low=c.createBiquadFilter(); // small speakers carry little below 300 Hz, so the voices are lifted above it
+  air.type='highshelf';air.frequency.value=700;air.gain.value=8;low.type='lowshelf';low.frequency.value=180;low.gain.value=-4;src.connect(low);low.connect(air);air.connect(c.destination);air.connect(w);w.connect(echo);echo.connect(c.destination);src.start();
+  return c.startRendering();
 }
-function stopMusic(){if(musicTO){clearTimeout(musicTO);musicTO=null;}if(typeof stopDrone==='function')stopDrone();}
+/* A studio: an offline context with the instruments in it */
+function studio(secs,seed){
+  const c=new OfflineAudioContext(2,Math.ceil(secs*MUSIC_RATE),MUSIC_RATE), R=rng(seed), dry=c.destination;
+  const nb=c.createBuffer(1,MUSIC_RATE,MUSIC_RATE),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=R()*2-1;
+  const pan=(p,to)=>{const s=c.createStereoPanner();s.pan.value=p;s.connect(to);return s;};
+  const filt=(type,f,q,to)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(to);return b;};
+  const osc=(type,f,t,end,to,cents=0)=>{const o=c.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=cents;o.connect(to);o.start(Math.max(0,t));o.stop(end);return o;};
+  const env=(t,a,hold,rel,v,to)=>{const e=c.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+a);e.gain.setValueAtTime(v,Math.max(t+a,t+hold));e.gain.linearRampToValueAtTime(0,Math.max(t+a,t+hold)+rel);e.connect(to);return e;};
+  const ring=(t,v,d,to)=>{const e=c.createGain();e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+0.004);e.gain.exponentialRampToValueAtTime(0.0002,t+d);e.connect(to);return e;};
+  const vib=[4.7,5.2,5.6].map((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=9+i*2;o.connect(g);o.start();return g;}); // three singers never waver together
+  const mouths={};
+  const mouth=kind=>{ // the shape of the vowel: resonances shared by every voice that sings it
+    if(mouths[kind])return mouths[kind]; const m=mouths[kind]=c.createGain();
+    for(const[f,q,v]of{ah:[[640,6,1],[1080,9,0.55],[2550,12,0.22],[3300,14,0.10]],oo:[[360,3,1],[800,6,0.6],[2300,10,0.12]],oh:[[430,5,1],[830,8,0.5],[2450,12,0.10]]}[kind]){const g=c.createGain();g.gain.value=v;g.connect(dry);m.connect(filt('bandpass',f,q,g));}
+    const low=c.createGain();low.gain.value=0.4;low.connect(dry);m.connect(filt('lowpass',420,0.5,low)); return m;};
+  const I={
+    choir(t,m,d,v,kind='ah',p=0){const e=env(t,Math.min(0.32,d*0.3),d,0.55,v,pan(p,mouth(kind)));[-8,1,8].forEach((k,i)=>vib[i].connect(osc('sawtooth',hz(m),t,t+d+0.7,e,k+(R()-0.5)*5).detune));},
+    solo(t,m,d,v){const e=env(t,Math.min(0.16,d*0.3),d*0.96,0.3,v,mouth('ah')),o=osc('sawtooth',hz(m),t,t+d+0.4,e,2),g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1.6,t+Math.min(0.7,d));vib[1].connect(g);g.connect(o.detune);osc('triangle',hz(m),t,t+d+0.4,env(t,0.12,d*0.96,0.3,v*0.28,dry));},
+    bass(t,m,d,v){const e=env(t,0.08,d*0.92,0.35,v,filt('lowpass',420,0.6,dry));osc('triangle',hz(m),t,t+d+0.5,e);osc('sine',hz(m+12),t,t+d+0.5,env(t,0.08,d*0.92,0.35,v*0.35,dry));},
+    harp(t,m,d,v,p=0.12){const f=hz(m),s=pan(p,dry);[[1,1,2.2],[2,0.45,1.3],[3,0.2,0.8],[4,0.1,0.5],[6,0.04,0.3]].forEach(([k,a,l])=>osc('sine',f*k,t,t+l+0.1,ring(t,v*a,l,s),(k-1)*1.5));},
+    bell(t,m,d,v,p=0){const f=hz(m),s=pan(p,dry);[[0.5,0.35,4],[1,1,3.4],[1.19,0.42,2.4],[1.5,0.24,2],[2,0.5,1.8],[2.52,0.2,1.1],[3.01,0.14,0.8],[4.1,0.07,0.5]].forEach(([k,a,l])=>osc('sine',f*k,t,t+l+0.1,ring(t,v*a,l,s)));},
+    viol(t,m,d,v,p=-0.1){const e=env(t,Math.min(0.09,d*0.3),d*0.9,0.16,v,filt('lowpass',1500,0.8,filt('peaking',480,1.2,pan(p,dry))));vib[2].connect(osc('sawtooth',hz(m),t,t+d+0.3,e,-4).detune);osc('sawtooth',hz(m),t,t+d+0.3,e,5);},
+    horn(t,m,d,v,p=0.1){const f=c.createBiquadFilter();f.type='lowpass';f.Q.value=0.7;f.frequency.setValueAtTime(380,t);f.frequency.linearRampToValueAtTime(1350,t+0.09);f.frequency.linearRampToValueAtTime(820,t+Math.max(0.2,d*0.8));f.connect(pan(p,dry));const e=env(t,0.05,d*0.86,0.18,v,f);osc('sawtooth',hz(m),t,t+d+0.3,e,-3);osc('sawtooth',hz(m),t,t+d+0.3,e,4);osc('triangle',hz(m-12),t,t+d+0.3,e);},
+    organ(t,m,d,v,p=0){const s=pan(p,dry);[[0.5,0.5],[1,1],[2,0.6],[3,0.22],[4,0.28],[6,0.07]].forEach(([k,a])=>osc('sine',hz(m)*k,t,t+d+0.3,env(t,0.045,d*0.95,0.14,v*a,s),(R()-0.5)*4));},
+    noise(t,d,v,type,f,q,p=0){const s=c.createBufferSource();s.buffer=nb;s.connect(filt(type,f,q,ring(t,v,d,pan(p,dry))));s.start(t,R()*0.7,d+0.05);},
+    drum(t,v,f=78,d=0.42){const e=ring(t,v,d,dry),o=osc('sine',f*2.1,t,t+d+0.05,e);o.frequency.setValueAtTime(f*2.1,t);o.frequency.exponentialRampToValueAtTime(f,t+0.07);I.noise(t,0.06,v*0.35,'lowpass',900,0.5);},
+    anvil(t,v,p=0.3){const s=pan(p,dry);[[1174.7,1,0.7],[2793,0.5,0.45],[4186,0.28,0.25],[1865,0.3,0.4]].forEach(([f,a,l])=>osc('sine',f,t,t+l+0.05,ring(t,v*a,l,s)));I.noise(t,0.03,v,'highpass',3000,0.5,p);},
+  };
+  return {c,I};
+}
+function readTune(txt){let b=0;const o=[];for(const w of txt.split(/[| ]+/)){const[s,d]=w.split(':').map(Number);o.push([b,s,d]);b+=d;}return o;}
+// Four choir parts: the bass takes the root, the upper three move as little as they can
+function voicing(T){let prev=[57,62,65];return T.chords.map(r=>{const pcs=[0,2,4].map(k=>stepMidi(T.scale,r+k)%12);let best=null,cost=1e9;
+  const opts=pcs.map(pc=>{const a=[];for(let m=52;m<=70;m++)if(m%12===pc)a.push(m);return a;});
+  for(const a of opts[0])for(const b of opts[1])for(const c of opts[2]){const v=[a,b,c].sort((x,y)=>x-y);if(v[1]-v[0]<3||v[2]-v[1]<3)continue;const k=v.reduce((s,m,i)=>s+Math.abs(m-prev[i]),0)+Math.abs(v[1]-61)*0.3;if(k<cost){cost=k;best=v;}}
+  prev=best;let b=stepMidi(T.scale,r)-24;while(b<41)b+=12;while(b>52)b-=12;return{bass:b,up:best};});}
+function themeSecs(T){return T.chords.length*T.beats*60/T.bpm;}
+/* Record one loop. The echo that runs past the end is laid over the beginning, so the repeat has no seam. */
+async function recordLayer(ti,layer){
+  const T=THEMES[ti],secs=themeSecs(T),beat=60/T.bpm,bar=beat*T.beats,V=voicing(T),tune=readTune(T.tune);
+  const rec=await record(secs+ECHO_TAIL,{calm:0.55,move:0.4,drums:0.28,full:0.6,virtue:0.6,vice:0.45}[layer],ti*17+layer.length,(I,R)=>{
+  const M=s=>stepMidi(T.scale,s), at=b=>0.02+b*beat, wob=()=>R()*0.012;
+  if(layer==='calm'){
+    V.forEach((ch,i)=>{const t=at(i*T.beats);ch.up.forEach((m,k)=>I.choir(t,m,bar,0.05,'oo',[-0.5,0.05,0.5][k]));I.bass(t,ch.bass,bar,0.10);if(ti===4){I.organ(t,ch.bass,bar,0.028);ch.up.forEach(m=>I.organ(t,m,bar,0.012));}});
+    const lead={harp:0.24,solo:0.24,viol:0.055,horn:0.085,organ:0.075}[T.lead];tune.forEach(([b,s,d])=>I[T.lead](at(b)+wob(),M(s),d*beat,lead));
+    if(ti===0)tune.forEach(([b,s,d])=>{if(d>=2)I.bell(at(b),M(s)+12,1,0.022,-0.3);});
+  }else if(layer==='move'){
+    const n=T.pluck.length;V.forEach((ch,i)=>{for(let k=0;k<n;k++){const s=T.pluck[k];if(s<0)continue;let m=M(T.chords[i]+s);while(m>76)m-=12;const t=at(i*T.beats+k*T.beats/n)+wob();if(ti===2||ti===3)I.viol(t,m-12,beat*0.42,0.05*(k%4?0.75:1),k%2?0.45:-0.45);else I.harp(t,m-(ti===4?12:0),1,0.12*(k%n?0.8:1),k%2?0.45:-0.45);}I.bass(at(i*T.beats),ch.bass,beat*0.9,0.12);if(T.beats===4)I.bass(at(i*4+2),ch.bass+(ti===1?0:12),beat*0.9,0.08);});
+  }else if(layer==='drums'){
+    const n=T.drums.length;V.forEach((ch,i)=>{const last=i%4===3;for(let k=0;k<n;k++){const t=at(i*T.beats+k*T.beats/n),x=T.drums[k];
+      if(x==='B')I.drum(t,0.5,62,0.6);else if(x==='b')I.drum(t,0.34,74);else if(x==='t'){I.noise(t,0.09,0.10,'bandpass',1500,1.2,0.3);I.drum(t,0.08,150,0.14);}else if(x==='a')I.anvil(t,0.07,i%2?0.35:-0.35);
+      else if(x==='s'){const v=k%4===2?0.17:0.09;I.noise(t,0.12,v,'bandpass',1900,0.8,0.15);I.drum(t,v*0.5,170,0.1);if(last&&k>4)I.noise(t+beat/4,0.09,0.1,'bandpass',1900,0.8,0.15);}}
+      if(last&&ti!==1)I.drum(at(i*T.beats+T.beats-0.5),0.26,92,0.35);if(T.bell&&i%T.bell===0)I.bell(at(i*T.beats),M(T.chords[i])-(ti===4?12:0),1,ti===1?0.07:0.10,-0.2);});
+  }else if(layer==='full'){
+    V.forEach((ch,i)=>ch.up.forEach((m,k)=>I.choir(at(i*T.beats),m+(k===0?12:0),bar,0.045,'ah',[0.7,-0.7,0.35][k])));
+    tune.forEach(([b,s,d])=>{const m=M(s);I.choir(at(b),m,d*beat,0.075,'ah',-0.15);I.choir(at(b),m-12,d*beat,0.07,'oh',0.15);if(d>=1&&ti!==1)I.bell(at(b),m+12,1,0.035,0.4);if(ti===3)I.horn(at(b),m,d*beat,0.03,-0.4);if(ti===4)I.organ(at(b),m,d*beat,0.02);});
+  }else if(layer==='virtue'){ // bright: high harp notes climbing through each chord
+    V.forEach((ch,i)=>{const s=T.chords[i];[0,2,4,7,4,2].slice(0,T.beats===3?6:4).forEach((k,j,a)=>{let m=M(s+k)+12;while(m>86)m-=12;I.harp(at(i*T.beats+j*T.beats/a.length)+wob(),m,1,0.1,-0.4+j*0.2);});if(i%2===0)I.bell(at(i*T.beats),M(s+4)+12,1,0.03,0.5);});
+  }else{ // vice: a low growl leaning on the note a half step above, and a dull heartbeat
+    V.forEach((ch,i)=>{const t=at(i*T.beats),m=ch.bass;I.viol(t,m,bar*0.62,0.07,-0.3);I.viol(t+bar*0.66,m+1,bar*0.26,0.06,0.3);I.drum(t,0.2,50,0.5);I.drum(t+beat*0.4,0.13,46,0.4);});
+  }
+  });
+  const len=Math.round(secs*MUSIC_RATE),out=newBuf(2,len);let sum=0,peak=0;
+  for(let ch=0;ch<2;ch++){const a=rec.getChannelData(ch),b=out.getChannelData(ch);b.set(a.subarray(0,len));for(let i=len;i<a.length;i++)b[i-len]+=a[i];for(let i=0;i<len;i+=7){sum+=b[i]*b[i];peak=Math.max(peak,Math.abs(b[i]));}}
+  const k=Math.min(LAYER_RMS[layer]/Math.sqrt(sum*7/(2*len)+1e-9),(layer==='drums'?0.24:0.38)/peak); // a sparse part is held by its loudest stroke instead
+  for(let ch=0;ch<2;ch++){const b=out.getChannelData(ch);for(let i=0;i<len;i++)b[i]*=k;}
+  return out;
+}
+/* The last goal: as the morning comes in, D minor turns to D major, with every bell ringing */
+async function recordVictory(){
+  const rec=await record(12.5,0.7,99,I=>{
+  const chords=[[46,53,62,65,70],[48,55,64,67,72],[50,57,62,66,69,74]], t=[0.05,1.45,2.9];
+  chords.forEach((ch,i)=>ch.forEach((m,k)=>{const d=i<2?1.4:6.2;I.choir(t[i],m,d,0.07,'ah',(k%3-1)*0.6);I.organ(t[i],m,d,0.03);}));
+  [[0,70],[0.7,72],[1.45,72],[2.15,76],[2.9,78]].forEach(([s,m],i)=>{I.choir(s+0.05,m,i<4?0.7:6,0.09,'ah');I.horn(s+0.05,m-12,i<4?0.7:4.5,0.05);});
+  for(let i=0;i<20;i++)I.bell(2.95+i*0.24,[74,78,81,86,81,78][i%6]+(i%5===4?12:0),1,0.075*(1-i/26),(i%2?1:-1)*0.45); I.drum(0.05,0.35,60,0.7);I.drum(2.9,0.6,55,1.1);
+  });
+  let pk=0;for(let ch=0;ch<2;ch++)for(const x of rec.getChannelData(ch))pk=Math.max(pk,Math.abs(x));for(let ch=0;ch<2;ch++){const a=rec.getChannelData(ch);for(let i=0;i<a.length;i++)a[i]*=0.42/pk;}
+  return rec;
+}
+
+/* ── playing the loops ── */
+const MU={on:false,out:null,hush:null,theme:null,want:-1,takes:new Map(),level:-1,ended:false};
+function take(key,make){ // recordings are made once, one after another, and only the current and the next stage are kept
+  if(!MU.takes.has(key)){const p=(MU.queue||Promise.resolve()).then(()=>MU.takes.has(key)?make():null).catch(()=>null);MU.queue=p;MU.takes.set(key,p);} return MU.takes.get(key);}
+const layerTake=(ti,l)=>take(ti+l,()=>recordLayer(ti,l));
+function musicBus(){if(MU.out)return; const a=getAC(),lim=a.createDynamicsCompressor();lim.threshold.value=-9;lim.ratio.value=8;lim.attack.value=0.004;lim.release.value=0.2;
+  MU.out=a.createGain();MU.hush=a.createBiquadFilter();MU.hush.type='lowpass';MU.hush.frequency.value=16000;MU.hush.Q.value=0.3;MU.out.connect(MU.hush);MU.hush.connect(lim);lim.connect(a.destination);}
+function fadeTheme(secs){const T=MU.theme;MU.theme=null;MU.want=-1;if(!T)return;const t=getAC().currentTime;T.bus.gain.setTargetAtTime(0,t,secs/3);T.src.forEach(s=>s.stop(t+secs*2));}
+async function playTheme(ti){
+  if(typeof OfflineAudioContext==='undefined')return; fadeTheme(1); MU.want=ti; musicBus();
+  for(const k of MU.takes.keys())if(k!=='victory'&&+k[0]!==ti)MU.takes.delete(k);
+  const a=getAC(),T={ti,bus:a.createGain(),gains:{},src:[],t0:0,tier:{}}; T.bus.connect(MU.out);
+  for(const l of LAYERS){
+    const buf=await layerTake(ti,l); if(MU.want!==ti||!MU.on||MU.theme&&MU.theme!==T)return; if(!buf)continue;
+    const now=a.currentTime+0.06; if(!T.t0){T.t0=now;MU.theme=T;}
+    const s=a.createBufferSource(),gn=a.createGain();s.buffer=buf;s.loop=true;gn.gain.value=0;s.connect(gn);gn.connect(T.bus);s.start(now,(now-T.t0)%buf.duration);T.src.push(s);T.gains[l]=gn;
+    if(l==='calm')gn.gain.setTargetAtTime(1,now,0.5); musicTick();
+  }
+  if(ti===TOTAL_STAGES-1)take('victory',recordVictory);
+}
+function prepareStage(ti){if(MU.on&&ti<TOTAL_STAGES)LAYERS.forEach(l=>layerTake(ti,l));} // called when a stage is won
+function nextBeat(T,every){const a=getAC(),b=60/THEMES[T.ti].bpm*every;return T.t0+Math.ceil((a.currentTime+0.03-T.t0)/b)*b;}
+/* Called whenever the court is drawn. Works out what should be sounding, and changes it on the beat. */
+function musicTick(){
+  if(!MU.on||gateOpen)return; const won=st.matchWon||phase==='goal'&&goal&&goal.final;
+  if(won){if(!MU.ended){MU.ended=true;endingMusic();}return;}
+  const ti=Math.min(st.stage,TOTAL_STAGES)-1; if(MU.ended){MU.ended=false;stopEnding();}
+  if(MU.want!==ti){playTheme(ti);return;}
+  const T=MU.theme;if(!T)return; const live=st.running&&!st.matchOver, a=getAC(), on={calm:true,virtue:live&&anyVirtueActive(),vice:live&&anyViceActive()};
+  ['move','drums','full'].forEach((l,i)=>on[l]=live&&phase!=='ready'&&st.rally>=RALLY_LAYERS[i]);
+  for(const l of LAYERS){if(l==='calm'||!T.gains[l]||!!T.tier[l]===!!on[l])continue; T.tier[l]=on[l]; const p=T.gains[l].gain,t=nextBeat(T,on[l]?2:1);
+    p.cancelScheduledValues(a.currentTime);p.setTargetAtTime(on[l]?1:0,t,on[l]?0.12:0.45);}
+  const lv=live?1:introVisible()?0.85:st.matchOver?0.45:0.55;
+  if(lv!==MU.level){MU.level=lv;const t=a.currentTime;MU.out.gain.setTargetAtTime(lv,t,0.25);MU.hush.frequency.setTargetAtTime(lv>0.8?16000:1100,t,0.2);} // behind a card or a pause, as if through a door
+}
+function stopEnding(){if(MU.end){try{const t=getAC().currentTime;MU.end.g.gain.setTargetAtTime(0,t,0.25);MU.end.s.stop(t+1.5);}catch(e){}MU.end=null;}}
+async function endingMusic(){fadeTheme(0.5);const buf=await take('victory',recordVictory);if(!buf||!MU.on||!MU.ended)return;const a=getAC(),s=a.createBufferSource(),gn=a.createGain();s.buffer=buf;s.connect(gn);gn.connect(MU.out);MU.level=1;MU.out.gain.setTargetAtTime(1,a.currentTime,0.05);MU.hush.frequency.setTargetAtTime(16000,a.currentTime,0.05);s.start();MU.end={s,g:gn};}
+function startMusic(){if(musicMuted)return;MU.on=true;MU.level=-1;try{musicBus();musicTick();}catch(e){}}
+function stopMusic(){MU.on=false;try{fadeTheme(0.4);stopEnding();}catch(e){}}
 function toggleMusic(){
   musicMuted=!musicMuted; const lbl=musicMuted?'&#9835; Off':'&#9835; Music';
   g('dMute').innerHTML=lbl; g('mMute').innerHTML=lbl;
   g('dMute').classList.toggle('on',musicMuted); g('mMute').classList.toggle('on',musicMuted);
-  if(musicMuted){stopMusic();stopMotif();}else startMusic();
+  if(musicMuted)stopMusic();else startMusic();
 }
-let motifGain=null, motifTO=null, currentMotif=null;
-function duckBase(amt){if(baseGain){try{baseGain.gain.setTargetAtTime(amt,getAC().currentTime,0.2);}catch(e){}}}
-function startMotif(kind){
-  if(musicMuted)return; stopMotif();
-  const a=getAC(); motifGain=a.createGain(); motifGain.gain.value=0; motifGain.connect(a.destination);
-  motifGain.gain.setTargetAtTime(0.12,a.currentTime,0.15); duckBase(0.05);
-  const pats={virtue:[392,440,494,587,494,440],vice:[233,220,196,185,196,220],mix:[392,233,440,196,494,220]};
-  const tps={virtue:'sine',vice:'sawtooth',mix:'triangle'};
-  const pat=pats[kind], tp=tps[kind], T=0.34; let idx=0;
-  function tick(){const now=a.currentTime,f=pat[idx%pat.length];const o=a.createOscillator(),gn=a.createGain();o.type=tp;o.frequency.setValueAtTime(f,now);gn.gain.setValueAtTime(0,now);gn.gain.linearRampToValueAtTime(0.5,now+0.03);gn.gain.linearRampToValueAtTime(0,now+T*0.9);o.connect(gn);gn.connect(motifGain);o.start(now);o.stop(now+T);idx++;motifTO=setTimeout(tick,T*1000);}
-  tick();
-}
-function stopMotif(){if(motifTO){clearTimeout(motifTO);motifTO=null;}if(motifGain){try{motifGain.gain.setTargetAtTime(0,getAC().currentTime,0.15);}catch(e){}motifGain=null;}duckBase(0.10);}
-function refreshMotif(){const hasV=anyVirtueActive(),hasX=anyViceActive();let want=null;if(hasV&&hasX)want='mix';else if(hasV)want='virtue';else if(hasX)want='vice';if(want!==currentMotif){currentMotif=want;if(want)startMotif(want);else stopMotif();}}
 function toggleSfx(){
   sfxMuted=!sfxMuted; const lbl=sfxMuted?'\u{1F507} Off':'\u{1F508} Sound';
   ['dSfx','mSfx'].forEach(id=>{g(id).textContent=lbl;g(id).classList.toggle('on',sfxMuted);});
@@ -441,14 +589,14 @@ function sfx(type){
       const cpu=type==='paddleCpu',n=Math.min(st.rally,14),f=[293.66,349.23,392,440,523.25][n%5]*Math.pow(2,Math.floor(n/5))*(cpu?0.5:1);
       [['sine',cpu?130:165,cpu?70:62,cpu?0.12:0.22,0.09],['triangle',f,f,cpu?0.06:0.11,0.2]].forEach(([tp,f0,f1,v,d])=>{const o=a.createOscillator(),gn=a.createGain();o.type=tp;o.frequency.setValueAtTime(f0,now);o.frequency.exponentialRampToValueAtTime(f1,now+d);gn.gain.setValueAtTime(v,now);gn.gain.exponentialRampToValueAtTime(0.001,now+d);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+d+0.02);});}
     else if(type==='serve'){const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=587.33;gn.gain.setValueAtTime(0.09,now);gn.gain.exponentialRampToValueAtTime(0.001,now+0.3);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+0.32);}
-    else if(type==='smiteStreak'){[1047,1319,1568,2093].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.13,now+i*0.06);gn.gain.exponentialRampToValueAtTime(0.001,now+i*0.06+0.35);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.06);o.stop(now+i*0.06+0.37);});}
+    else if(type==='smiteStreak'){[1174.66,1396.91,1760,2349.32].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.13,now+i*0.06);gn.gain.exponentialRampToValueAtTime(0.001,now+i*0.06+0.35);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.06);o.stop(now+i*0.06+0.37);});}
     else if(type==='smite'){[784,1175].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='triangle';o.frequency.value=f;gn.gain.setValueAtTime(0.16,now+i*0.05);gn.gain.linearRampToValueAtTime(0,now+i*0.05+0.14);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.05);o.stop(now+i*0.05+0.16);});}
     else if(type==='wall'){const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=180;gn.gain.setValueAtTime(0.09,now);gn.gain.linearRampToValueAtTime(0,now+0.05);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+0.06);}
-    else if(type==='virtue'){[440,554,659,880].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.15,now+i*0.07);gn.gain.linearRampToValueAtTime(0,now+i*0.07+0.13);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.07);o.stop(now+i*0.07+0.15);});}
+    else if(type==='virtue'){[440,587.33,659.26,880].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.15,now+i*0.07);gn.gain.linearRampToValueAtTime(0,now+i*0.07+0.13);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.07);o.stop(now+i*0.07+0.15);});}
     else if(type==='vice'){[330,311,277,220].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sawtooth';o.frequency.value=f;gn.gain.setValueAtTime(0.11,now+i*0.07);gn.gain.linearRampToValueAtTime(0,now+i*0.07+0.11);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.07);o.stop(now+i*0.07+0.13);});}
-    else if(type==='score'){[293.66,440,587.33,739.99,880,1174.66].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain(),s=now+i*0.085;o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.0001,now);gn.gain.setValueAtTime(0.15,s);gn.gain.exponentialRampToValueAtTime(0.001,s+0.7);o.connect(gn);gn.connect(a.destination);o.start(s);o.stop(s+0.72);});}
+    else if(type==='score'){[293.66,440,587.33,659.26,880,1174.66].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain(),s=now+i*0.085;o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.0001,now);gn.gain.setValueAtTime(0.15,s);gn.gain.exponentialRampToValueAtTime(0.001,s+0.7);o.connect(gn);gn.connect(a.destination);o.start(s);o.stop(s+0.72);});}
     else if(type==='lose'){[392,349,311,262].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='triangle';o.frequency.value=f;gn.gain.setValueAtTime(0.17,now+i*0.12);gn.gain.linearRampToValueAtTime(0,now+i*0.12+0.16);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.12);o.stop(now+i*0.12+0.18);});}
-    else if(type==='win'){[523,659,784,1047,1319].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.18,now+i*0.13);gn.gain.linearRampToValueAtTime(0,now+i*0.13+0.3);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.13);o.stop(now+i*0.13+0.32);});}
+    else if(type==='win'){[587.33,880,1174.66,1318.51,1760].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.18,now+i*0.13);gn.gain.linearRampToValueAtTime(0,now+i*0.13+0.3);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.13);o.stop(now+i*0.13+0.32);});}
   }catch(e){}
 }
 
@@ -653,7 +801,7 @@ function decrementTurns(){
   for(const k in cEff){if(cEff[k]>0){cEff[k]--;if(cEff[k]<=0)delete cEff[k];}}
   if(hope.active){hope.turns--;if(hope.turns<=0)hope.active=false;}
   if(cHope.active){cHope.turns--;if(cHope.turns<=0)cHope.active=false;}
-  refreshMotif();
+
 }
 
 /* Charity state — separate per side so either player can trigger it */
@@ -700,7 +848,7 @@ function applyOrb(orb,x,y,isVice,ball){
   if(who==='player') trigShk(isVice?6:4,isVice?240:160); // only player pickups shake
   spawnFT(x,y-36,(isVice?'\u2717 ':'\u2726 ')+orb.label+' ('+(who==='player'?'You':oppName())+')',isVice?CRIM:GOLD);
   sfx(isVice?'vice':'virtue');
-  refreshMotif();
+
 }
 
 function triggerCharity(owner){
@@ -802,21 +950,6 @@ function applyStageBlessing(){st.wardUntil=st.blessing==='benedict'?gameT+BENEDI
 function playerAssistOn(){return hope.active||st.blessing==='rosary';}
 function playerAssistW(){return bpw()*(hope.active?0.6:0.3);}
 
-/* ══ MUSIC LAYERS — a drone from Stage 3, and a pulse that quickens with long rallies ══ */
-let drone=null, pulseTO=null;
-function stopDrone(){if(!drone)return;try{const t=getAC().currentTime;drone.g.gain.setTargetAtTime(0,t,0.4);drone.o.forEach(o=>o.stop(t+2));}catch(e){}drone=null;}
-function updateDrone(){
-  stopDrone(); if(musicMuted||gateOpen||st.stage<3||st.matchOver)return;
-  try{const a=getAC(),gn=a.createGain();gn.gain.value=0;gn.connect(a.destination);
-    const lvl={3:0.025,4:0.04,5:0.055}[Math.min(st.stage,5)];
-    const o=[73.42,110].map((f,i)=>{const x=a.createOscillator();x.type=i?'triangle':'sine';x.frequency.value=f;x.connect(gn);x.start();return x;});
-    gn.gain.setTargetAtTime(lvl,a.currentTime,1.2); drone={o,g:gn,lvl};}catch(e){}
-}
-// v1.9.1: the drone fades out whenever play stops (pause, round-end cards) and returns with play
-function droneLevel(on){if(!drone)return;try{drone.g.gain.setTargetAtTime(on?drone.lvl:0,getAC().currentTime,on?0.6:0.3);}catch(e){}}
-function thump(){try{const a=getAC(),now=a.currentTime,o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.setValueAtTime(110,now);o.frequency.exponentialRampToValueAtTime(48,now+0.13);gn.gain.setValueAtTime(0.14,now);gn.gain.exponentialRampToValueAtTime(0.001,now+0.16);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+0.18);}catch(e){}}
-function pulseTick(){pulseTO=null;if(musicMuted||!st.running||st.rally<6)return;thump();pulseTO=setTimeout(pulseTick,Math.max(260,620-(st.rally-6)*25));}
-
 /* ══ GAME STATE ══ */
 let playerAtBottom=true, twoPlayer=false;
 let balls=[];
@@ -848,10 +981,9 @@ function startGoal(won,x){
 function newMatch(){
   resetFlow();
   st.scoreP=0;st.scoreC=0;st.streak=0;st.round=1;st.stage=1;st.matchOver=false;st.matchWon=false;st.blessing=null;st.wardUntil=0;
-  resetStats(); stopDrone(); hideOv('blessOv');
+  resetStats(); hideOv('blessOv');
   roundSpeedMult=1.0; clearAllEffects();
   pups=[];particles=[];floats=[];puTimer=0;lastTouch='player';roundEnding=false;
-  currentMotif=null;stopMotif();
   cancelStageTimer();
   g('stageIntro').classList.add('hidden');
   updateHUD();initPos();resetBall();setupBarrier();puInt=6500;
@@ -941,7 +1073,7 @@ function idle(){cancelAnimationFrame(idleRaf);draw();if(introVisible()&&!st.runn
 function beginStage(){
   cancelStageTimer(); beginReady();
   g('stageIntro').classList.add('hidden');
-  resumeAC(); updateDrone();
+  resumeAC();
   startOrResume();
 }
 
@@ -1002,7 +1134,7 @@ function setupArrow(id,dir){
 setupArrow('aL','left'); setupArrow('aR','right');
 
 let wasRunning=false;
-function pauseForOverlay(){wasRunning=st.running;if(st.running){st.running=false;droneLevel(false);draw();}}
+function pauseForOverlay(){wasRunning=st.running;if(st.running){st.running=false;draw();}}
 function resumeAfterOverlay(){if(wasRunning&&!st.matchOver)startOrResume();}
 g('qCont').addEventListener('click',()=>{hideOv('qOv');continueAfterQuote();});
 g('qQuit').addEventListener('click',()=>{if(st.matchOver){hideOv('qOv');backToStart();}else askConfirm('quit');}); // a finished run quits without asking
@@ -1047,9 +1179,9 @@ function showQuote(roundMsg){
 function continueAfterQuote(){if(st.matchOver){newMatch();return;}
   if(cardMode==='stageWon'){st.blessing=null;offerBlessing(st.stage+1);return;}
 }
-function startOrResume(){st.paused=false;droneLevel(true);syncPauseBtn();if(!st.running&&!st.matchOver){st.running=true;kick();}}
+function startOrResume(){st.paused=false;syncPauseBtn();if(!st.running&&!st.matchOver){st.running=true;kick();}}
 function introVisible(){return !g('stageIntro').classList.contains('hidden');}
-function togglePause(){if(st.matchOver||introVisible())return;st.running=!st.running;st.paused=!st.running;droneLevel(st.running);syncPauseBtn();if(st.running)kick();else draw();}
+function togglePause(){if(st.matchOver||introVisible())return;st.running=!st.running;st.paused=!st.running;syncPauseBtn();if(st.running)kick();else draw();}
 function syncPauseBtn(){const t=st.paused?'\u25B6 Resume':'\u23F8 Pause',b=g('mPause');if(b.textContent!==t)b.textContent=t;}
 /* E2: reset asks first, so a stray tap can't wipe the run */
 let resetFromQuote=false, confirmKind='restart';
@@ -1074,7 +1206,7 @@ g('resetNo').addEventListener('click',()=>closeReset(false));
 function doReset(){askReset();}
 /* B5: Back to Start returns to the courtesy notice */
 function backToStart(){
-  st.running=false;cancelStageTimer();stopMotif();stopMusic();
+  st.running=false;cancelStageTimer();stopMusic();
   ['qOv','resetOv','guideOv','diffMidOv','blessOv'].forEach(hideOv);
   g('gameWrap').style.display='none';gateOpen=true;
   g('pageGate').classList.remove('hidden'); startTitle();
@@ -1129,7 +1261,7 @@ document.addEventListener('visibilitychange',()=>{
   if(gateOpen)return;
   if(document.hidden){
     releaseControls();
-    if(st.running){st.running=false;st.paused=true;droneLevel(false);draw();}
+    if(st.running){st.running=false;st.paused=true;draw();}
     if(introVisible())cancelStageTimer();
     try{if(AC&&AC.state==='running')AC.suspend();}catch(e){}
   }else{
@@ -1364,7 +1496,6 @@ function handleBallCollisions(b){
 function onTurnHit(){
   if(charityActive)return; // B3: the 20 Charity balls don't count as turns or add speed
   st.rally++; if(st.rally>stats.longestRally)stats.longestRally=st.rally;
-  if(st.rally>=6&&!pulseTO)pulseTick();
   turnSpeedMult=Math.min(turnSpeedMult+SPEED_PER_TURN,4.0);
   decrementTurns();
   // collect orbs at ball position handled separately each frame
@@ -1373,7 +1504,7 @@ function onTurnHit(){
 /* ══ ROUND RESOLUTION ══ */
 function endRound(playerWon){
   if(roundEnding)return; roundEnding=true; resetFlow();
-  clearAllEffects(); refreshMotif();
+  clearAllEffects();
   if(playerWon)stats.roundsWon++;else stats.roundsLost++;
   if(playerWon){st.scoreP++;st.streak++;roundSpeedMult=Math.min(roundSpeedMult+0.01,2.0);}
   else{st.scoreC++;st.streak=0;}
@@ -1386,14 +1517,13 @@ function endRound(playerWon){
   if(playerTakesStage){
     if(st.stage>=TOTAL_STAGES){
       // Won the final stage → VICTORY
-      st.matchOver=true; st.matchWon=true; st.running=false; droneLevel(false);
-      sfx('win'); stopMotif(); stopDrone();
+      st.matchOver=true; st.matchWon=true; st.running=false;
       setCard('victory',`Stage ${st.stage} complete \u2014 Victory`,`You won the stage ${st.scoreP}\u2013${st.scoreC}.`);
       showQuote(`\u2726 Virtue Prevails! You conquered all ${TOTAL_STAGES} stages.`);
       draw(); roundEnding=false; return;
     }
     // Stage complete → card, then blessing, then the next stage intro
-    st.running=false; droneLevel(false);
+    st.running=false; prepareStage(st.stage);
     sfx('win');
     const nd=STAGE_DATA[st.stage];
     setCard('stageWon',`Stage ${st.stage} complete`,`You won the stage ${st.scoreP}\u2013${st.scoreC}. Ready for Stage ${st.stage+1}: ${nd.name}.`);
@@ -1405,7 +1535,6 @@ function endRound(playerWon){
   if(cpuTakesStage){
     // Lost the stage → game over, back to start
     st.matchOver=true; st.matchWon=false; st.running=false;
-    stopMotif(); stopDrone();
     const victor=twoPlayer?'Player 2':(bossActive()?'The Adversary':'The CPU');
     setCard('lost',`Stage ${st.stage} lost`,`${victor} won the stage ${st.scoreC}\u2013${st.scoreP}.`);
     showQuote(`Vice Prevails\u2026 ${victor} took Stage ${st.stage}. Your journey ends here.`);
@@ -1779,6 +1908,7 @@ function stormBreak(){
   if(phase!=='goal'||!goal||!goal.final)return 0; const k=clamp((phaseT-450)/1700,0,1); return k*k*(3-2*k);
 }
 function draw(){
+  musicTick();
   syncPauseBtn();
   const cw=CW(),ch=CH(); if(!cw||!ch)return; ctx.clearRect(0,0,cw,ch);
   const nowT=performance.now(); sceneT+=clamp(nowT-sceneLast,0,50); sceneLast=nowT; // stops while play is paused
