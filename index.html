@@ -419,7 +419,10 @@ code.k{background:#e4d3a8;color:#2a1a0b;border:0;font-family:var(--serif);font-w
         <li><b>2 &middot; The Trial of Temperance</b> &mdash; orbs are scarce.</li>
         <li><b>3 &middot; The Crucible</b> &mdash; three in four orbs are vices.</li>
         <li><b>4 &middot; The Rampart</b> &mdash; a drifting barrier at mid-court.</li>
-        <li><b>5 &middot; The Final Reckoning</b> &mdash; The Adversary: vices its shots pass through land on you, and virtues it touches are destroyed.</li>
+        <li><b>5 &middot; The Final Reckoning</b> &mdash; The Adversary. Vices its shots pass through land on you, and virtues it touches are destroyed. It changes form each time you win a round:
+          <br><b>The Tempter</b> steers its shots through vices.
+          <br><b>The Deceiver</b> sends a false ball with every second shot. The false one is violet with no gold band, and it fades before it reaches you.
+          <br><b>The Dragon</b> strikes every third shot in fury, half as fast again. Its paddle burns beforehand. Return that shot and it is staggered: it cannot move for half a second.</li>
         <li>After each stage you win, choose one of two sacramentals as a blessing for the whole of the next stage: The Rosary, Blessed Candle, St. Benedict Medal, Brown Scapular or Miraculous Medal.</li>
       </ul>
     </div>
@@ -487,7 +490,7 @@ n6:'UklGRrRSAABXRUJQVlA4WAoAAAAQAAAARwMASwQAQUxQSIAoAAARHMZtGzmS3H/Zm9PdMyImwNk0
 (()=>{
 'use strict';
 /* ══ VERSION — change this one line for each release ══ */
-const VERSION='2.3.0';
+const VERSION='2.4.0';
 document.title=`Holy Paddle Battle · v${VERSION}`;
 document.querySelectorAll('.js-ver').forEach(el=>{el.textContent='v'+VERSION;});
 const GOLD='#c9a84c', CRIM='#c0392b';
@@ -700,6 +703,9 @@ function sfx(type){
     else if(type==='vice'){[330,311,277,220].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sawtooth';o.frequency.value=f;gn.gain.setValueAtTime(0.11,now+i*0.07);gn.gain.linearRampToValueAtTime(0,now+i*0.07+0.11);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.07);o.stop(now+i*0.07+0.13);});}
     else if(type==='score'){[293.66,440,587.33,659.26,880,1174.66].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain(),s=now+i*0.085;o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.0001,now);gn.gain.setValueAtTime(0.15,s);gn.gain.exponentialRampToValueAtTime(0.001,s+0.7);o.connect(gn);gn.connect(a.destination);o.start(s);o.stop(s+0.72);});}
     else if(type==='lose'){[392,349,311,262].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='triangle';o.frequency.value=f;gn.gain.setValueAtTime(0.17,now+i*0.12);gn.gain.linearRampToValueAtTime(0,now+i*0.12+0.16);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.12);o.stop(now+i*0.12+0.18);});}
+    else if(type==='fury'){const o=a.createOscillator(),gn=a.createGain();o.type='sawtooth';o.frequency.setValueAtTime(196,now);o.frequency.exponentialRampToValueAtTime(49,now+0.45);gn.gain.setValueAtTime(0.15,now);gn.gain.exponentialRampToValueAtTime(0.001,now+0.5);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+0.52);}
+    else if(type==='stagger'){[587.33,880,1174.66].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain(),s=now+i*0.05;o.type='triangle';o.frequency.value=f;gn.gain.setValueAtTime(0.0001,now);gn.gain.setValueAtTime(0.15,s);gn.gain.exponentialRampToValueAtTime(0.001,s+0.35);o.connect(gn);gn.connect(a.destination);o.start(s);o.stop(s+0.37);});}
+    else if(type==='form'){[73.42,110,146.83,155.56].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='triangle';o.frequency.value=f;gn.gain.setValueAtTime(0.0001,now);gn.gain.linearRampToValueAtTime(0.13,now+0.25+i*0.12);gn.gain.exponentialRampToValueAtTime(0.001,now+2.2);o.connect(gn);gn.connect(a.destination);o.start(now);o.stop(now+2.25);});}
     else if(type==='win'){[587.33,880,1174.66,1318.51,1760].forEach((f,i)=>{const o=a.createOscillator(),gn=a.createGain();o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(0.18,now+i*0.13);gn.gain.linearRampToValueAtTime(0,now+i*0.13+0.3);o.connect(gn);gn.connect(a.destination);o.start(now+i*0.13);o.stop(now+i*0.13+0.32);});}
   }catch(e){}
 }
@@ -733,7 +739,7 @@ function fitHiDPI(){const r=Math.min(3,Math.max(1,window.devicePixelRatio||1));c
 // keep everything in proportion if the court changes size mid-game (rotation, browser bars)
 let courtW=0, courtH=0;
 function rescaleCourt(){
-  const w=CW(),h=CH(); if(!w||!h)return; const fx=courtW?w/courtW:1,fy=courtH?h/courtH:1; courtW=w;courtH=h; if(fx===1&&fy===1)return;
+  const w=CW(),h=CH(); if(!w||!h)return; const fx=courtW?w/courtW:1,fy=courtH?h/courtH:1; courtW=w;courtH=h; if(fx===1&&fy===1)return; falseBall=null;
   for(const b of balls.concat(charityBalls)){b.x*=fx;b.y*=fy;b.vx*=fx;b.vy*=fy;b.trail=[];}
   for(const p of pups){p.x*=fx;p.y*=fy;}
   [st.p,st.c,hope,cHope].forEach(o=>{o.cx*=fx;}); barrier.x*=fx; barrier.w=barrierW();
@@ -1064,7 +1070,7 @@ function playerY(){return playerAtBottom?CH()-22-PH:22;}
 function cpuY(){return playerAtBottom?22:CH()-22-PH;}
 function initPos(){st.p.cx=CW()/2;st.c.cx=CW()/2;hope.cx=CW()/2;cHope.cx=CW()/2;}
 function makeBall(dY){return{x:CW()/2,y:CH()/2,vx:(Math.random()*2-1)*3.0*kx(),vy:curBallSpeed()*ky()*dY,trail:[]};}
-function resetBall(dY=(Math.random()<.5?-1:1)){turnSpeedMult=1.0;st.rally=0;st.smiteStreak=0;lastTouch=null;cpuAim.ball=null; // C4: nobody owns a fresh serve
+function resetBall(dY=(Math.random()<.5?-1:1)){bossReturns=0;falseBall=null;turnSpeedMult=1.0;st.rally=0;st.smiteStreak=0;lastTouch=null;cpuAim.ball=null; // C4: nobody owns a fresh serve
   balls=[makeBall(dY)];charityBalls=[];charityActive=false;charityResolved=false;}
 
 /* ══ ROUND FLOW (v2.0.0) ══
@@ -1074,10 +1080,10 @@ function resetBall(dY=(Math.random()<.5?-1:1)){turnSpeedMult=1.0;st.rally=0;st.s
 let phase='play', phaseT=0, readyMs=0, goal=null, roundMsg=null;
 const GOAL_MS=1000, STAGE_GOAL_MS=1500, FINAL_GOAL_MS=3600, SERVE_MS=1000, RESULT_MS=1500;
 function resetFlow(){phase='play';phaseT=0;goal=null;roundMsg=null;hitStop=0;shk.t=0;rings=[];sigs=[];st.p.kick=0;st.c.kick=0;}
-function beginReady(msg){phase='ready';phaseT=0;goal=null;roundMsg=msg||null;readyMs=SERVE_MS+(msg?RESULT_MS:300);}
+function beginReady(msg){phase='ready';phaseT=0;goal=null;roundMsg=msg||null;readyMs=SERVE_MS+(msg?RESULT_MS+(msg.form?FORM_MS:0):300);}
 function startGoal(won,x){
   const decides=(won?st.scoreP:st.scoreC)+1>=ROUNDS_TO_WIN_STAGE, final=won&&decides&&st.stage>=TOTAL_STAGES, y=won===playerAtBottom?0:CH(), color=won?GOLD:CRIM;
-  goal={won,final,x:clamp(x,20,CW()-20),y,ms:final?FINAL_GOAL_MS:reducedMotion()?600:(decides?STAGE_GOAL_MS:GOAL_MS)}; phase='goal';phaseT=0;hitStop=0;balls=[];
+  goal={won,final,x:clamp(x,20,CW()-20),y,ms:final?FINAL_GOAL_MS:reducedMotion()?600:(decides?STAGE_GOAL_MS:GOAL_MS)}; phase='goal';phaseT=0;hitStop=0;balls=[];falseBall=null;
   for(let i=0;i<3;i++)spawnSparks(goal.x,y,(i-1)*0.9,y?-1:1,color,won?16:10);
   spawnP(goal.x,y,color,won?24:12); trigShk(8,380); sfx(won?'score':'lose');
 }
@@ -1108,7 +1114,7 @@ const STAGE_DATA=[
   {name:'The Rampart',             flavor:'Few reach this far. Virtue is tested in fire.',
    rule:'A barrier drifts across mid-court. The ball rebounds off it.', orbRate:1, maxOrbs:3, viceShare:0.58, barrier:true},
   {name:'The Final Reckoning',     flavor:'The last stand. Let virtue prevail.',
-   rule:'The Adversary\u2019s shots carry vices to you. Virtues it touches are destroyed.', orbRate:1, maxOrbs:3, viceShare:0.58, boss:true,
+   rule:'Its shots carry vices to you, and virtues it touches are destroyed. Each round you win, it changes form.', orbRate:1, maxOrbs:3, viceShare:0.58, boss:true,
    taunt:'\u201CWhy struggle? Yield, and all of this ends.\u201D'},
 ];
 /* The Rampart: a barrier drifting side to side across mid-court (v1.9.1: half the original length) */
@@ -1132,6 +1138,44 @@ function bounceBarrier(o,bx){
 }
 function stageData(){return STAGE_DATA[Math.min(st.stage-1,STAGE_DATA.length-1)];}
 function bossActive(){return !!stageData().boss&&!twoPlayer;}
+/* The Adversary's three forms (v2.4.0). It changes each time you win a round and never goes back within the stage.
+   The Stage 5 rule (vices carried to you, virtues destroyed) holds in all three; each form then adds its own.
+   Tempter: aims through vices. Deceiver: every second return brings a false ball. Dragon: every third return is
+   struck in fury, and returning it staggers the Adversary. */
+const FORMS=[
+  {name:'The Tempter', col:'192,57,43',  paddle:'rgba(150,30,25,0.95)', tint:0},
+  {name:'The Deceiver',col:'150,104,214',paddle:'rgba(96,58,150,0.95)', tint:0.3, lines:['Every second shot brings a false ball.','The false one is violet, and fades','before it reaches you.']},
+  {name:'The Dragon',  col:'255,104,36', paddle:'rgba(190,66,16,0.95)', tint:0.34,lines:['Every third shot is struck in fury.','Return it, and the Adversary','is staggered.']},
+];
+const FORM_MS=3400, FALSE_EVERY=2, FURY_EVERY=3, FURY_MULT=1.5, STAGGER_MS=500;
+let bossReturns=0, falseBall=null, formTint=0;
+function bossForm(){return bossActive()?Math.min(st.scoreP,FORMS.length-1)+1:0;} // 1 to 3, or 0 when it is not the Adversary
+function furyReady(){return bossForm()===3&&!charityActive&&phase==='play'&&bossReturns%FURY_EVERY===FURY_EVERY-1;}
+function sendFalseBall(b,angle,spd,dY){ // leaves with the true ball, on a clearly different line
+  const a=Math.abs(angle)>=0.22?-angle:angle+(b.x<CW()/2?0.5:-0.5);
+  falseBall={x:b.x,y:b.y,vx:Math.sin(a)*spd*kx(),vy:Math.cos(a)*spd*dY*ky(),y0:b.y,trail:[]};
+}
+// how much of the false ball is left: whole for half the court, gone by 72% of it, so it never reaches the player
+function falseBallAlpha(f){return 1-clamp((Math.abs(f.y-f.y0)/CH()-0.5)/0.22,0,1);}
+function stepFalseBall(dtN){
+  const f=falseBall; if(!f)return; if(bossForm()!==2||charityActive){falseBall=null;return;}
+  f.trail.push([f.x,f.y]);if(f.trail.length>8)f.trail.shift();
+  f.x+=f.vx*dtN;f.y+=f.vy*dtN;
+  if(f.x<14+BALL_R){f.x=14+BALL_R;f.vx=Math.abs(f.vx);} if(f.x>CW()-14-BALL_R){f.x=CW()-14-BALL_R;f.vx=-Math.abs(f.vx);}
+  if(falseBallAlpha(f)<=0)falseBall=null;
+}
+function drawFalseBall(){
+  const f=falseBall; if(!f)return; const a=falseBallAlpha(f),R=BALL_R;
+  ctx.save();f.trail.forEach(([x,y],i)=>{ctx.globalAlpha=a*i*0.035;ctx.fillStyle='#b79be6';ctx.beginPath();ctx.arc(x,y,R*(0.3+i*0.06),0,7);ctx.fill();});
+  ctx.globalAlpha=a*0.9;glow(ctx,f.x,f.y,R*2.6,'150,104,214',0.5);
+  const q=ctx.createRadialGradient(f.x-R*0.3,f.y-R*0.35,R*0.1,f.x,f.y,R);q.addColorStop(0,'#eadfff');q.addColorStop(0.6,'#a98cd8');q.addColorStop(1,'#5b4288');
+  ctx.fillStyle=q;ctx.beginPath();ctx.arc(f.x,f.y,R,0,7);ctx.fill();ctx.restore();
+}
+function drawFormTint(){ // the court takes the colour of the present form, from the Adversary's end
+  const n=bossForm(); if(n<2){formTint=0;return;} const F=FORMS[n-1],w=CW(),h=CH(),y=playerAtBottom?0:h;
+  formTint+=(F.tint-formTint)*(reducedMotion()?1:0.03);
+  ctx.save();const q=ctx.createRadialGradient(w/2,y,0,w/2,y,h*0.75);q.addColorStop(0,`rgba(${F.col},${formTint})`);q.addColorStop(1,`rgba(${F.col},0)`);ctx.fillStyle=q;ctx.fillRect(0,0,w,h);ctx.restore();
+}
 // Per-stage difficulty ramp: ball faster, CPU sharper each stage
 function stageSpeedBonus(){return 1 + (st.stage-1)*0.08;}   // +8% base speed per stage
 function stageAiBonus(){return 1 + (st.stage-1)*0.14;}      // CPU +14% speed per stage (nudged up to offset blessings)
@@ -1329,13 +1373,15 @@ function backToStart(){
 
 const keys=new Set();
 /* ══ DEVELOPER SHORTCUTS (hidden; for testing) ══
-   Shift+N        win the current stage (normal stage-complete → blessing flow)
+   Shift+N        win the current stage (normal stage-complete → blessing flow); in Stage 5, win one round
    Shift+1 … 5    jump straight to that stage's intro
-   Mobile: tap the stage name in the top bar 5 times quickly to win the current stage */
+   Mobile: tap the stage name in the top bar 5 times quickly to do the same as Shift+N */
 function devCloseOverlays(){['qOv','resetOv','guideOv','diffMidOv','blessOv','infoOv'].forEach(hideOv);cancelStageTimer();g('stageIntro').classList.add('hidden');}
 function devSkipStage(){
-  if(gateOpen)return; devCloseOverlays();
+  if(gateOpen)return; const begun=!introVisible(); devCloseOverlays();
   st.running=false; st.matchOver=false; roundEnding=false;
+  if(bossActive()&&st.scoreP<ROUNDS_TO_WIN_STAGE-1){ // against the Adversary, win one round at a time so each form can be tried
+    if(begun||st.scoreP)endRound(true);else beginReady(); startOrResume(); return; }
   st.scoreP=ROUNDS_TO_WIN_STAGE-1; spawnFT(CW()/2,CH()/2-40,'DEV \u00B7 stage skipped','#8fb0e0');
   endRound(true);
 }
@@ -1501,16 +1547,21 @@ function bossAim(b,dY){
   return best?best.a:null;
 }
 function paddleHitBall(b,pcx,pw2,isPlayer,paddleVx=0,human=false){
-  const raw=(b.x-pcx)/(pw2/2), smite=Math.abs(raw)>=SMITE_EDGE;
+  const form=isPlayer||charityActive?0:bossForm(), fury=form===3&&furyReady(); if(form)bossReturns++;
+  const raw=(b.x-pcx)/(pw2/2), smite=!fury&&Math.abs(raw)>=SMITE_EDGE;
   let angle=clamp(raw,-1,1)*(smite?SMITE_ANGLE:NORMAL_ANGLE);
   const dY=-Math.sign(b.vy)||(playerAtBottom?(isPlayer?-1:1):(isPlayer?1:-1));
   let spd=curBallSpeed();
   if(smite)spd*=SMITE_MULT;
+  if(b.fury&&isPlayer)staggerBoss();
+  b.fury=fury;
   // Anger punishes the angry player: shots sent AT them travel at double speed
   const receiverAngry = isPlayer ? (cEff.anger>0) : (pEff.anger>0);
-  if(receiverAngry) spd*=ANGER_MULT;
+  if(receiverAngry) spd*=ANGER_MULT; else if(fury) spd*=FURY_MULT; // the two never stack
   spd=clamp(spd, BASE_SPD*0.5, BASE_SPD*4.5);
   if(!isPlayer&&bossActive()&&!charityActive){const a=bossAim(b,dY);if(a!==null)angle=a;}
+  if(form===2&&bossReturns%FALSE_EVERY===1)sendFalseBall(b,angle,spd,dY);
+  if(fury){spawnRing(b.x,b.y,FURY_COL);spawnSparks(b.x,b.y,0,dY,FURY_COL,18);spawnFT(b.x,b.y+dY*24,'\u2717 Fury!',FURY_COL);sfx('fury');}
   b.vx=Math.sin(angle)*spd*kx();
   b.vy=Math.cos(angle)*spd*dY*ky();
   b.spin=human?clamp(paddleVx/kx()*SPIN_K,-SPIN_MAX,SPIN_MAX):0;
@@ -1518,6 +1569,8 @@ function paddleHitBall(b,pcx,pw2,isPlayer,paddleVx=0,human=false){
   cpuAim.ball=null; // re-aim after every hit
   return smite;
 }
+const FURY_COL='#ff8a3c';
+function staggerBoss(){stun.cpu=gameT+STAGGER_MS;spawnP(st.c.cx,cpuY()+PH/2,GOLD,16);sfx('stagger');}
 const SMITE_STREAK_SHOW=5;
 function trackSmite(sm){
   st.smiteStreak=sm?st.smiteStreak+1:0;
@@ -1664,7 +1717,7 @@ function endRound(playerWon){
   const stakes=st.scoreC===last&&st.scoreP===last?'Next round decides the stage':
                st.scoreC===last?(twoPlayer?'Player 2 needs one more':'One more loss ends your journey'):
                st.scoreP===last?'One more win takes the stage':'';
-  beginReady({won:playerWon,head:twoPlayer?`Player ${playerWon?1:2} takes Round ${played}`:`Round ${played} ${playerWon?'won':'lost'}`,sub:`You ${st.scoreP}\u2013${st.scoreC} ${oppName()}`,stakes});
+  beginReady({won:playerWon,head:twoPlayer?`Player ${playerWon?1:2} takes Round ${played}`:`Round ${played} ${playerWon?'won':'lost'}`,sub:`You ${st.scoreP}\u2013${st.scoreC} ${oppName()}`,stakes,form:playerWon?FORMS[bossForm()-1]:null});
   roundEnding=false;
 }
 
@@ -1882,7 +1935,7 @@ function drawPaddle(cx,y,pw2,isPlayer,isHope){
   else if(!isHope&&ef.fortitude>0){ctx.shadowColor=GOLD;ctx.shadowBlur=14;ctx.fillStyle=isPlayer?'rgba(230,215,170,0.95)':'rgba(200,200,210,0.9)';}
   else if(!isHope&&prideOn(isPlayer?'player':'cpu')){ctx.shadowColor=CRIM;ctx.shadowBlur=14;ctx.fillStyle=isPlayer?'rgba(230,215,170,0.95)':'rgba(200,200,210,0.9)';}
   else if(!isHope&&ef.lust>0){ctx.shadowColor='#800080';ctx.shadowBlur=10;ctx.fillStyle=isPlayer?'rgba(230,215,170,0.95)':'rgba(200,200,210,0.9)';}
-  else if(!isPlayer&&!isHope&&bossActive()){ctx.shadowColor=CRIM;ctx.shadowBlur=16;ctx.fillStyle='rgba(150,30,25,0.95)';}
+  else if(!isPlayer&&!isHope&&bossActive()){const F=FORMS[bossForm()-1],hot=furyReady();ctx.shadowColor=`rgb(${F.col})`;ctx.shadowBlur=hot?22+10*stunPulse():16;ctx.fillStyle=hot?'rgba(255,138,52,0.98)':F.paddle;}
   else{ctx.fillStyle=isHope?'rgba(201,168,76,0.8)':(isPlayer?'rgba(230,215,170,0.95)':'rgba(200,200,210,0.85)');}
   padShadow(ctx,x,y,pw2);
   ctx.beginPath();ctx.roundRect(x,y,pw2,PH,4);ctx.fill();
@@ -1895,6 +1948,7 @@ function stunPulse(){return reducedMotion()?0.6:0.5+0.5*Math.sin(Date.now()/1000
 /* Gluttony: a draining ring above the stunned paddle shows how long is left */
 function drawStunTimer(who){
   let left=stunLeft(who), total=STUN_MS, label='STUNNED';
+  if(who==='cpu'&&bossActive()){label='STAGGERED';total=STAGGER_MS;}
   if(left<=0){left=prideLeft(who);total=PRIDE_MS;label='PRIDE';}
   if(left<=0)return;
   const isP=who==='player', cx=isP?st.p.cx:st.c.cx, py=isP?playerY():cpuY();
@@ -1978,6 +2032,7 @@ function drawSphere(c,b,x,y,i,[sx,sy,ang]=[1,1,0]){
   c.drawImage(L.front,-D/2,-D/2,D,D);c.restore();
 }
 function drawBall(b){
+  if(b.fury){ctx.save();glow(ctx,b.x,b.y,BALL_R*4,'255,104,36',0.7);ctx.restore();}
   const speed=Math.hypot(b.vx,b.vy), ang=Math.atan2(b.vy,b.vx), fc=faithCurving(b);
   for(let i=0;i<b.trail.length;i++){const t=b.trail[i],frac=i/b.trail.length,a=frac*(fc?0.6:0.32);ctx.beginPath();ctx.arc(t.x,t.y,BALL_R*frac*(fc?0.9:0.7),0,Math.PI*2);ctx.fillStyle=fc?`rgba(201,168,76,${a})`:`rgba(255,255,255,${a})`;ctx.fill();}
   ctx.save();ctx.strokeStyle='rgba(255,255,255,0.18)';ctx.lineWidth=1.4;ctx.lineCap='round';
@@ -2014,7 +2069,8 @@ function drawLesson(){
 }
 function drawStreak(){if(st.blessing){let t='\u2726 '+blessingName();if(st.blessing==='benedict'){const l=Math.ceil(wardLeft()/1000);t+=l>0?` \u00B7 0:${String(l).padStart(2,'0')}`:' \u00B7 spent';}
     ctx.fillStyle='rgba(201,168,76,0.75)';ctx.font='10px ui-sans-serif';ctx.textAlign='right';ctx.textBaseline='top';ctx.fillText(t,CW()-12,12);}
-  if(st.streak<2)return;ctx.fillStyle=GOLD;ctx.font='bold 11px "Palatino Linotype",Palatino,"Field Pagella",Georgia,serif';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`\u2726 ${st.streak} rounds won in a row`,12,12);}
+  if(st.streak<2||bossActive())return; // the Adversary's form is announced instead
+  ctx.fillStyle=GOLD;ctx.font='bold 11px "Palatino Linotype",Palatino,"Field Pagella",Georgia,serif';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`\u2726 ${st.streak} rounds won in a row`,12,12);}
 
 let sceneT=0, sceneLast=0;
 // Stage 5: 0 = storm, 1 = the light has broken through (only on winning the final stage)
@@ -2032,7 +2088,7 @@ function draw(){
   drawScene(ctx,Math.min(st.stage,TOTAL_STAGES)-1,cw,ch,sceneT,stormBreak(),lean);
   let ox=0,oy=0; if(shk.t>0){ox=(Math.random()-.5)*shk.m;oy=(Math.random()-.5)*shk.m;}
   ctx.save();ctx.translate(ox,oy);
-  drawCourt();
+  drawFormTint();drawCourt();
   drawTracker(); // Prudence trajectory (under paddles/ball)
   drawPaddle(st.p.cx,playerY(),playerPW(),true,false);
   if(playerAssistOn()){const hy=playerAtBottom?playerY()-PH-10:playerY()+PH+10;drawPaddle(hope.cx,hy,playerAssistW(),true,true);}
@@ -2043,10 +2099,10 @@ function draw(){
   drawPips(st.c.cx,cpuY(),false);
   ctx.shadowColor='rgba(0,0,0,0.9)';ctx.shadowBlur=4;
   ctx.font='bold 10.5px "Palatino Linotype",Palatino,"Field Pagella",Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(240,220,165,0.95)';
-  ctx.fillText('YOU',st.p.cx,playerAtBottom?ch-9:9);ctx.fillText(twoPlayer?'P2':(bossActive()?'THE ADVERSARY':'CPU'),st.c.cx,playerAtBottom?9:ch-9);
+  ctx.fillText('YOU',st.p.cx,playerAtBottom?ch-9:9);ctx.fillText(twoPlayer?'P2':(bossActive()?FORMS[bossForm()-1].name.toUpperCase():'CPU'),st.c.cx,playerAtBottom?9:ch-9);
   ctx.shadowBlur=0;
   drawGoal();
-  if(charityActive){for(const b of charityBalls)drawBall(b);}else if(balls[0]&&(phase!=='ready'||readyMs-phaseT<=SERVE_MS))drawBall(balls[0]);
+  if(charityActive){for(const b of charityBalls)drawBall(b);}else if(balls[0]&&(phase!=='ready'||readyMs-phaseT<=SERVE_MS)){drawFalseBall();drawBall(balls[0]);}
   drawPups();drawParticles();drawSigs();
   ctx.save();ctx.shadowColor='rgba(0,0,0,0.9)';ctx.shadowBlur=5;drawFloats();drawStreak();drawStunText();ctx.restore();
   drawLesson();drawReady();drawSmiteStreak();
@@ -2056,14 +2112,20 @@ function draw(){
   ctx.restore();
 }
 
+const FORM_INK=['#e07060','#c9aef5','#ff9a55'];
 /* ══ MAIN LOOP ══ */
 function drawReady(){
   if(phase!=='ready'||!st.running&&!st.paused)return; const cw=CW(),ch=CH(),left=readyMs-phaseT,b=balls[0];
-  const showRes=roundMsg&&left>SERVE_MS, t=showRes?phaseT:SERVE_MS-Math.min(left,SERVE_MS), len=showRes?RESULT_MS:SERVE_MS;
+  const showForm=roundMsg&&roundMsg.form&&left>SERVE_MS&&phaseT>=RESULT_MS, showRes=roundMsg&&left>SERVE_MS&&!showForm;
+  const t=showForm?phaseT-RESULT_MS:showRes?phaseT:SERVE_MS-Math.min(left,SERVE_MS), len=showForm?FORM_MS:showRes?RESULT_MS:SERVE_MS;
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=clamp(Math.min(t/160,(len-t)/220),0,1);
   const y=ch*0.34, serif='"Palatino Linotype",Palatino,"Field Pagella",Georgia,serif';
   ctx.shadowColor='#06070a';ctx.shadowBlur=10;
-  if(showRes){
+  if(showForm){const F=roundMsg.form;
+    ctx.fillStyle='#f0ece0';ctx.font='italic 15px '+serif;ctx.fillText('The Adversary changes form',cw/2,y-34,cw-30);
+    ctx.fillStyle=FORM_INK[FORMS.indexOf(F)];ctx.font='bold 34px '+serif;ctx.fillText(F.name,cw/2,y,cw-30);
+    ctx.fillStyle='#f0ece0';ctx.font='17px '+serif;F.lines.forEach((l,i)=>ctx.fillText(l,cw/2,y+36+i*23,cw-30));
+  }else if(showRes){
     ctx.fillStyle=roundMsg.won?GOLD:'#e07060';ctx.font='bold 30px '+serif;ctx.fillText(roundMsg.head,cw/2,y,cw-30);
     ctx.fillStyle='#f0ece0';ctx.font='17px '+serif;ctx.fillText(roundMsg.sub,cw/2,y+32,cw-30);
     if(roundMsg.stakes){ctx.fillStyle='rgba(200,185,140,0.95)';ctx.font='italic 14px '+serif;ctx.fillText(roundMsg.stakes,cw/2,y+58,cw-30);}
@@ -2102,6 +2164,7 @@ function loop(now){
   if(hitStop>0){hitStop-=real;stepFX(real/FPS_TARGET*0.25);next();return;}
   if(phase==='goal'){phaseT+=real;stepFX(real/FPS_TARGET*0.5);if(phaseT>=goal.ms)endRound(goal.won);next();return;}
   if(phase==='ready'){
+    if(roundMsg&&roundMsg.form&&phaseT<RESULT_MS&&phaseT+real>=RESULT_MS)sfx('form');
     phaseT+=real;stepFX(real/FPS_TARGET);moveBarrier(real/FPS_TARGET);movePlayers(real/FPS_TARGET);
     if(phaseT>=readyMs){phase='play';roundMsg=null;sfx('serve');}
     next();return;
@@ -2148,7 +2211,8 @@ function loop(now){
 
   /* NORMAL BALL */
   const b=balls[0]; if(!b){next();return;}
-  applyFaith(b,dtN);applySpin(b,dtN);
+  applyFaith(b,dtN);applySpin(b,dtN); stepFalseBall(dtN);
+  if((b.fury||furyReady())&&!reducedMotion()&&Math.random()<0.5*dtN){const c=b.fury?b.x:st.c.cx+(Math.random()-0.5)*cpuPW(),y=b.fury?b.y:cpuY()+PH/2;particles.push({x:c,y,vx:(Math.random()-0.5)*1.6,vy:-0.6-Math.random()*1.4,life:0.8,color:FURY_COL,r:1.2+Math.random()*2});}
   advanceBallSwept(b,dtN);
 
   // orb collection
